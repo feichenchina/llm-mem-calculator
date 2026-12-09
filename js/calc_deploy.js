@@ -5,6 +5,7 @@ var GPU_OPTIONS = [
   { id: 'h200_141',       label: 'H200 141GB',        vram: 141 * 1e9 },
   { id: 'l20_48',         label: 'L20 48GB',          vram: 48 * 1e9 },
   { id: 'ascend_910b_64', label: 'Ascend 910B 64GB', vram: 64 * 1e9 },
+  { id: 'ascend_910b4_32', label: 'Ascend 910B4 32GB', vram: 32 * 1e9 },
   { id: 'ascend_950pr_112', label: 'Ascend 950PR 112GB', vram: 112 * 1e9 },
   { id: 'gb10_128',        label: 'GB10 128GB',        vram: 128 * 1e9 },
   { id: 'rtx_pro_5000_72', label: 'RTX PRO 5000 72GB', vram: 72 * 1e9 },

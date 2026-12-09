@@ -147,4 +147,18 @@ for (const m of [v41Base, v41Oct]) {
   assert.equal(d.cpuOffloadBytesBF16, 2 * engramCount);
 }
 
+// Ascend 910B4 is the 32GB HBM2e inference variant. Keep its physical
+// VRAM distinct from the existing 64GB 910B option and verify deploy selection.
+const ascend910b4 = context.GPU_OPTIONS.find(g => g.id === 'ascend_910b4_32');
+assert.ok(ascend910b4, 'Ascend 910B4 32GB GPU option missing');
+assert.equal(ascend910b4.label, 'Ascend 910B4 32GB');
+assert.equal(ascend910b4.vram, 32 * 1e9);
+const ascend910b = context.GPU_OPTIONS.find(g => g.id === 'ascend_910b_64');
+assert.equal(ascend910b.vram, 64 * 1e9, 'existing Ascend 910B 64GB option changed');
+const ascend910b4Deploy = context.calcDeploy(v41Oct, { ...base, gpuId: 'ascend_910b4_32' });
+assert.equal(ascend910b4Deploy.gpuFit.gpuId, 'ascend_910b4_32');
+assert.equal(ascend910b4Deploy.gpuFit.vram, 32 * 1e9);
+assert.equal(ascend910b4Deploy.gpuFit.usableVram, 32 * 1e9 * 0.9);
+assert.equal(ascend910b4Deploy.gpuFit.fixedOverhead, 5 * 1e9);
+
 console.log(`Cache topology regression tests passed; ${models.length} model smoke checks passed.`);
