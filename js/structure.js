@@ -340,13 +340,21 @@
     var totalParams = result.totalParams || 0;
     var modules = externalWeightModules(model, result);
     var externalParams = modules.reduce(function (sum, m) { return sum + m.params; }, 0);
+    var externalBytes = modules.reduce(function (sum, m) { return sum + externalModuleBytes(m, bytesPerParam); }, 0);
+    var alloc = allocate(model, result, bytesPerParam);
+    var gpuCount = alloc.count;
+    var totalWeightBytes = result.totalBytes + externalBytes;
+    var offloadNames = modules.map(function (m) { return m.name || m.id || 'External module'; }).join('、');
     var categories = categoryValues(result, bytesPerParam);
     $('kpiGrid').innerHTML = '';
     [
       ['总参数量（含外置模块）', shortParams(totalParams + externalParams), fmt(totalParams + externalParams, 0) + ' parameters'],
+      ['总权重大小（GPU + CPU）', gb(totalWeightBytes) + ' GB', 'GPU 驻留 ' + gb(result.totalBytes) + ' GB + 外置模块 ' + gb(externalBytes) + ' GB'],
       ['GPU 驻留权重', gb(result.totalBytes) + ' GB', '不含独立外置权重模块'],
-      ['平均单 GPU 权重', gb(result.totalBytes / (Number(tpSelect.value) * Number(ppSelect.value) * Number(epSelect.value))) + ' GB', '按 TP × PP × EP 计算'],
-      ['最大单 GPU 权重', gb(allocate(model, result, bytesPerParam).max) + ' GB', '考虑 PP 阶段层数差异']
+      ['GPU 数量', fmt(gpuCount, 0), 'TP ' + tpSelect.value + ' × PP ' + ppSelect.value + ' × EP ' + epSelect.value],
+      ['平均单 GPU 权重', gb(alloc.avg) + ' GB', '按 TP × PP × EP 分配'],
+      ['最大单 GPU 权重', gb(alloc.max) + ' GB', '考虑 PP 阶段层数差异'],
+      ['CPU Offload 模块', gb(externalBytes) + ' GB', modules.length ? offloadNames + ' · 估算容量，需后端支持' : '当前模型未配置外置模块']
     ].forEach(function (item) {
       var card = document.createElement('div');
       card.className = 'structure-kpi';
