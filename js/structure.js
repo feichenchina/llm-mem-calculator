@@ -9,11 +9,11 @@
   var epSelect = $('epSelect');
   var COLORS = {
     attn: '#4263eb', 'ffn-dense': '#f59e0b', 'ffn-shared': '#e67700',
-    'ffn-expert': '#e03131', embed: '#9c36b5', vision: '#495057'
+    'ffn-expert': '#e03131', embed: '#9c36b5', vision: '#495057', engram: '#0f9d8a'
   };
   var LABELS = {
     attn: 'Attention', 'ffn-dense': 'Dense FFN', 'ffn-shared': 'Shared Expert',
-    'ffn-expert': 'Routed Experts', embed: 'Embedding / LM Head', vision: 'Vision Tower'
+    'ffn-expert': 'Routed Experts', embed: 'Embedding / LM Head', vision: 'Vision Tower', engram: 'Engram（CPU Offload）'
   };
   var currentModel = null;
 
@@ -89,6 +89,7 @@
       ['Expert Top-K', w.num_experts_per_tok || '—'],
       ['Embedding Tied', w.tie_word_embeddings == null ? '—' : (w.tie_word_embeddings ? 'Yes' : 'No')]
     ];
+    if (f.engram_num_embeddings && f.engram_head_dim) { items.push(['Engram Tables', f.engram_num_embeddings.length]); items.push(['Engram Table Shape', f.engram_num_embeddings.map(function (n) { return fmt(n, 0); }).join(' × ') + ' × ' + f.engram_head_dim]); items.push(['Engram Placement', f.engram_offload_default ? 'CPU RAM / SSD（默认卸载）' : 'GPU / 未指定']); }
     if (f.kv_lora_rank) items.push(['KV LoRA Rank', f.kv_lora_rank]);
     if (w.q_lora_rank) items.push(['Q LoRA Rank', w.q_lora_rank]);
     if (f.index_n_heads) items.push(['Indexer Heads', f.index_n_heads]);
@@ -118,7 +119,8 @@
       { type: 'ffn-shared', params: result.ffnSharedParams },
       { type: 'ffn-expert', params: result.ffnExpertParams },
       { type: 'embed', params: result.embedParams },
-      { type: 'vision', params: result.visionParams }
+      { type: 'vision', params: result.visionParams },
+      { type: 'engram', params: result.engramParams || 0 }
     ].map(function (x) { return { type: x.type, bytes: x.params * bytesPerParam }; });
   }
   function renderComposition(values, totalBytes) {
@@ -242,6 +244,26 @@
     });
     $('allocationNote').textContent = 'GPU 数量 = TP × PP × EP。表格采用均分估算；Routed Experts 按 EP×TP 切分，其余 Transformer 权重按 TP 切分。当前模型层数为 ' + countLayers(model) + '，各 PP 阶段层数为 ' + alloc.stageCounts.join(' / ') + '。';
   }
+  function renderEngram(model, result, bytesPerParam) {
+    var host = $('engramDetails');
+    if (!host) return;
+    var params = result.engramParams || 0;
+    if (!params) { host.innerHTML = '<div class="composition-empty">当前模型没有独立 Engram 表。</div>'; return; }
+    var bytes = params * bytesPerParam;
+    var fields = model.fields || {};
+    var tables = fields.engram_num_embeddings || [];
+    var rows = tables.map(function (count, i) {
+      return '<div class="engram-table-row"><span>Table ' + (i + 1) + ' · ' + fmt(count, 0) + ' × ' + fmt(fields.engram_head_dim || 0, 0) + '</span><strong>' + gb(count * (fields.engram_head_dim || 0) * bytesPerParam) + ' GB</strong></div>';
+    }).join('');
+    host.innerHTML =
+      '<div class="engram-kpis">' +
+        '<div><span>Engram 参数量</span><strong>' + shortParams(params) + '</strong></div>' +
+        '<div><span>按当前精度估算</span><strong>' + gb(bytes) + ' GB</strong></div>' +
+        '<div><span>BF16 / FP16</span><strong>' + gb(params * 2) + ' GB</strong></div>' +
+      '</div>' +
+      '<div class="engram-table-list">' + rows + '</div>' +
+      '<div class="engram-placement"><strong>建议放置：CPU 内存 / 本地 NVMe</strong><p>Engram 是独立 N-gram 查找表，不属于逐层 Transformer 权重。启用支持 Engram offload 的推理后端时，可将表从 GPU 显存卸载到主机内存，内存不足时再结合本地 SSD；GPU 权重分布表不计入该容量。实际驻留内存、页缓存和 I/O 行为取决于后端实现。</p></div>';
+  }
   function render() {
     var model = selectedModel();
     if (!model) return;
@@ -252,8 +274,8 @@
     var categories = categoryValues(result, bytesPerParam);
     $('kpiGrid').innerHTML = '';
     [
-      ['总参数量', shortParams(totalParams), fmt(totalParams, 0) + ' parameters'],
-      ['模型权重', gb(result.totalBytes) + ' GB', precisionSelect.options[precisionSelect.selectedIndex].text],
+      ['总参数量（含 Engram）', shortParams(totalParams + (result.engramParams || 0)), fmt(totalParams + (result.engramParams || 0), 0) + ' parameters'],
+      ['GPU 驻留权重', gb(result.totalBytes) + ' GB', '不含可卸载的 Engram'],
       ['平均单 GPU 权重', gb(result.totalBytes / (Number(tpSelect.value) * Number(ppSelect.value) * Number(epSelect.value))) + ' GB', '按 TP × PP × EP 计算'],
       ['最大单 GPU 权重', gb(allocate(model, result, bytesPerParam).max) + ' GB', '考虑 PP 阶段层数差异']
     ].forEach(function (item) {
@@ -268,7 +290,9 @@
     $('modelSource').href = model.source_url || '#';
     $('modelSource').textContent = model.source_url ? 'Model config source ↗' : 'No source URL';
     renderArchitecture(model);
-    renderComposition(categories, result.totalBytes);
+    var compositionBytes = categories.reduce(function (sum, x) { return sum + x.bytes; }, 0);
+    renderComposition(categories, compositionBytes);
+    renderEngram(model, result, bytesPerParam);
     renderPatterns(result.patterns, result.legendTypes);
     renderAllocation(model, result, bytesPerParam);
   }
