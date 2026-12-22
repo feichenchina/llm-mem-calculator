@@ -1,0 +1,64 @@
+/* Model structure inspector */
+.structure-page .nav-tabs{gap:2px}
+.structure-shell{max-width:1440px;margin:0 auto;padding:30px 28px 64px}
+.structure-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:8px 0 24px}
+.structure-heading h1{font-size:30px;letter-spacing:-.8px;margin:5px 0 8px;color:var(--text-primary)}
+.structure-heading p{margin:0;color:var(--text-secondary);font-size:14px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.8px;color:var(--accent)}
+.structure-controls{display:grid;grid-template-columns:minmax(240px,2fr) repeat(4,minmax(125px,1fr));gap:12px;padding:16px;background:var(--card-bg);border:1px solid var(--border);border-radius:12px;margin-bottom:16px}
+.control-field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.control-field label{font-size:12px;font-weight:600;color:var(--text-secondary)}
+.control-field select{width:100%;height:38px;border:1px solid var(--border);border-radius:7px;background:var(--input-bg,var(--bg));color:var(--text-primary);padding:0 10px;font:inherit;font-size:13px}
+.structure-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.structure-kpi{padding:17px 18px;background:var(--card-bg);border:1px solid var(--border);border-radius:11px;min-width:0}
+.structure-kpi .kpi-label{font-size:12px;color:var(--text-secondary);margin-bottom:9px}
+.structure-kpi .kpi-value{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;letter-spacing:-.5px;color:var(--text-primary);overflow-wrap:anywhere}
+.structure-kpi .kpi-sub{font-size:11px;color:var(--text-tertiary,var(--text-secondary));margin-top:6px}
+.structure-panel{background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;min-width:0}
+.panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:17px}
+.panel-heading h2{font-size:16px;margin:0 0 5px;color:var(--text-primary)}
+.panel-heading p{font-size:12px;color:var(--text-secondary);margin:0}
+.panel-tag,.unit-label{font-size:11px;color:var(--accent);background:var(--accent-light);padding:5px 9px;border-radius:20px;white-space:nowrap}
+.architecture-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.arch-item{padding:12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);min-width:0}
+.arch-label{font-size:11px;color:var(--text-secondary);margin-bottom:7px}
+.arch-value{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere}
+.arch-hint{font-size:10px;color:var(--text-secondary);margin-top:4px}
+.structure-two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.structure-two-col .structure-panel{margin-bottom:16px}
+.composition-list{display:flex;flex-direction:column;gap:13px}
+.composition-row{display:grid;grid-template-columns:112px minmax(60px,1fr) 105px;gap:10px;align-items:center}
+.composition-name{font-size:12px;color:var(--text-secondary)}
+.composition-track{height:9px;border-radius:10px;background:var(--border);overflow:hidden}
+.composition-fill{height:100%;border-radius:10px;min-width:0}
+.composition-value{text-align:right;font:12px 'JetBrains Mono',monospace;color:var(--text-primary)}
+.composition-empty{font-size:12px;color:var(--text-secondary);padding:12px 0}
+.layer-patterns{display:flex;flex-direction:column;gap:14px}
+.layer-pattern{padding-bottom:13px;border-bottom:1px solid var(--border)}
+.layer-pattern:last-child{border-bottom:0;padding-bottom:0}
+.layer-pattern-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:12px}
+.layer-pattern-name{font-weight:600;color:var(--text-primary)}
+.layer-pattern-meta{font:11px 'JetBrains Mono',monospace;color:var(--text-secondary);text-align:right}
+.layer-stack{height:13px;display:flex;overflow:hidden;border-radius:4px;background:var(--border)}
+.layer-stack span{height:100%;min-width:1px}
+.layer-legend{display:flex;flex-wrap:wrap;gap:9px 13px;margin-top:9px}
+.layer-legend-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-secondary)}
+.layer-legend-dot{width:7px;height:7px;border-radius:2px}
+.allocation-summary{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 14px}
+.allocation-chip{padding:7px 10px;background:var(--bg);border:1px solid var(--border);border-radius:7px;font-size:11px;color:var(--text-secondary)}
+.allocation-chip strong{color:var(--text-primary);font-family:'JetBrains Mono',monospace;margin-left:4px}
+.allocation-table-wrap{overflow-x:auto}
+.allocation-table{width:100%;border-collapse:collapse;min-width:940px;font-size:11px}
+.allocation-table th{text-align:right;color:var(--text-secondary);font-weight:600;padding:10px 9px;border-bottom:1px solid var(--border);white-space:nowrap}
+.allocation-table th:first-child,.allocation-table th:nth-child(2),.allocation-table td:first-child,.allocation-table td:nth-child(2){text-align:left}
+.allocation-table td{text-align:right;padding:10px 9px;border-bottom:1px solid var(--border);font:11px 'JetBrains Mono',monospace;color:var(--text-primary);white-space:nowrap}
+.allocation-table tr:last-child td{border-bottom:0}
+.allocation-table .gpu-id{font-weight:700;color:var(--accent)}
+.allocation-table .stage-label{font-family:inherit;color:var(--text-secondary)}
+.allocation-table .total-cell{font-weight:700}
+.allocation-footnote{font-size:11px;line-height:1.6;color:var(--text-secondary);margin:13px 0 0}
+.assumption-list{margin:0;padding-left:18px;color:var(--text-secondary);font-size:12px;line-height:1.85}
+.assumption-list li+li{margin-top:5px}
+.assumption-list code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-primary)}
+@media(max-width:1050px){.structure-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.model-field{grid-column:span 3}.architecture-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.structure-shell{padding:20px 14px 44px}.structure-heading{align-items:flex-start;flex-direction:column}.structure-heading h1{font-size:24px}.structure-controls{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}.model-field{grid-column:span 2}.structure-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.structure-kpi .kpi-value{font-size:18px}.structure-two-col{grid-template-columns:1fr;gap:0}.architecture-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.structure-panel{padding:15px}.composition-row{grid-template-columns:94px minmax(40px,1fr) 90px;gap:7px}}
