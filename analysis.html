@@ -112,7 +112,7 @@ table.a-table{width:100%;border-collapse:collapse;font-size:12px}
 <section class="capacity-hero">
 <div class="hero-top"><span class="hero-label">MAX SUPPORTED CONCURRENCY</span><span class="hero-mode" id="finalSub">理论模型 · 显存/性能/SLA 取最小</span></div>
 <div class="hero-number-row"><strong class="hero-number" id="finalConc">—</strong><span class="hero-unit">并发请求</span></div>
-<div class="hero-caption">在当前模型、硬件配置及 SLA 约束下的估算并发上限</div>
+<div class="hero-caption">按 Prefill / Decode 服务速率与请求驻留时间估算，并受 KV Cache 显存上限约束</div>
 <div class="hero-bottom"><div class="hero-meta"><span>显存容量上限</span><strong id="memConc">—</strong></div><div class="hero-meta"><span>当前计算模式</span><strong id="heroModeName">理论估算</strong></div><div class="hero-meta"><span>GPU 配置</span><strong id="heroGpu">8 × GPU</strong></div></div>
 </section>
 <div class="a-kpis">
@@ -136,7 +136,7 @@ table.a-table{width:100%;border-collapse:collapse;font-size:12px}
 <div class="a-mode active" id="theory">
 <div class="a-row"><div class="a-field"><label>GPU 峰值算力 (TFLOPS)</label><input id="flops" type="number" value="1000" min="1"></div><div class="a-field"><label>显存带宽 (TB/s)</label><input id="hbm" type="number" value="8" min="0.01" step="0.1"></div></div>
 <div class="a-row"><div class="a-field"><label>GPU 互联带宽 (GB/s · 单向)</label><input id="link" type="number" value="400" min="0.01"></div><div class="a-field"><label>有效利用率 (0–1)</label><input id="efficiency" type="number" value="0.45" min="0.01" max="1" step="0.05"></div></div>
-<p class="a-note">以 Decode 每 Token 权重读取带宽下界、2×参数量 FLOPs 估算计算下界，并用 TP / EP 通信开销修正。硬件参数需按对应精度填写；默认值仅作演示。</p>
+<p class="a-note">以 Decode 权重读取带宽和 2×参数量 FLOPs 估算吞吐下界，并用 TP / EP 通信 payload 修正；Prefill 吞吐暂按计算上界估算。硬件参数需按对应精度填写，默认值仅作演示，必须用实测基线校准。</p>
 <div class="a-kpis">
 <div class="a-kpi"><span>理论 Decode 吞吐</span><strong id="theoryTps">—</strong><small>aggregate tokens/s</small></div>
 <div class="a-kpi"><span>单请求 TPOT</span><strong id="theoryTpot">—</strong><small>ms / token</small></div>
@@ -149,12 +149,12 @@ table.a-table{width:100%;border-collapse:collapse;font-size:12px}
 <div class="a-row"><div class="a-field"><label>实测 P95 TTFT (ms)</label><input id="measTtft" type="number" value="1500" min="0"></div><div class="a-field"><label>实测 P95 TPOT (ms)</label><input id="measTpot" type="number" value="35" min="0"></div></div>
 <div class="a-kpis">
 <div class="a-kpi"><span>Decode SLA 并发</span><strong id="measDecConc">—</strong><small>Decode TPS × TPOT SLA</small></div>
-<div class="a-kpi"><span>Prefill SLA 状态</span><strong id="measPreStatus">—</strong><small>P95 TTFT 与目标比较</small></div>
+<div class="a-kpi"><span>Prefill SLA 状态</span><strong id="measPreStatus">—</strong><small id="measPreDetail">TTFT + Prefill 吞吐约束</small></div>
 <div class="a-kpi"><span>实测 SLA 并发</span><strong id="measConc">—</strong><small>受显存上限约束</small></div>
 <div class="a-kpi"><span>综合并发</span><strong id="measFinal">—</strong><small>当前实测模式</small></div>
 </div>
 </div>
-<p class="a-warn" id="slaWarning">并发估算是容量规划参考，不构成 SLA 保证。生产结果必须通过目标模型、上下文分布、请求到达过程、调度器和真实拓扑压测校准。</p>
+<p class="a-warn" id="slaWarning">并发口径为系统内同时处于 Prefill / Decode 服务阶段的请求数。理论模式的 Prefill 吞吐采用计算上界，实测模式按 Prefill TPS / 输入长度和 Decode TPS / 输出长度计算请求接纳速率，再用 Little's Law 估算在途并发；最终受 KV Cache 显存容量约束。结果仅用于容量规划，生产 SLA 必须通过目标模型、真实请求分布、调度器和拓扑压测校准。</p>
 </section>
 </main></div></div>
 <script src="js/data.js"></script><script src="js/calc.js"></script><script src="js/calc_weight.js"></script><script src="js/moe-engine.js"></script><script src="js/calc_deploy.js"></script><script src="js/analysis.js"></script>
