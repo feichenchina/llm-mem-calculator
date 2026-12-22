@@ -55,7 +55,7 @@ function render(){
  ].map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
  const gpu=gpuOptions.find(g=>g.id===$('gpu').value),gpuCount=Math.max(1,n('gpuCount'));
  const gpuMatch=tp*pp*dp===gpuCount;
- const theoretical=theory({params,wt,hidden,ctx,seqTokens,tp,ep,pp,gpu,perTok,memConc,totalKv});
+ const theoretical=theory({params,wt,hidden,ctx,seqTokens,tp,ep,pp,gpu,perTok,memConc,totalKv,modelLayers:L});
  const measured=measure(memConc);
  $('theoryTps').textContent=num(theoretical.tps);$('theoryTpot').textContent=theoretical.tpot.toFixed(2);$('theoryTtft').textContent=theoretical.ttft.toFixed(0);
  $('theoryConc').textContent=theoretical.conc==null?'—':num(theoretical.conc);
@@ -70,14 +70,18 @@ function theory(x){
  const totalParams=x.params||1, weightBytes=totalParams*x.wt, perTokenFlops=2*totalParams;
  const computeTps=flops*gpus*eff/perTokenFlops;
  const bandwidthTps=hbm*gpus*eff/Math.max(1,weightBytes);
- const commBytes=Math.max(0,2*(x.tp-1)/Math.max(1,x.tp)*x.hidden*2*(x.modelLayers||1));
- const commPenalty=link>0?1/(1+commBytes/link):1;
- const tps=Math.max(0,Math.min(computeTps,bandwidthTps)*commPenalty);
- const tpot=1000/Math.max(.000001,tps/Math.max(1,n('gpuCount')/Math.max(1,x.tp*x.pp*x.dp)));
+ const tps=Math.max(0,Math.min(computeTps,bandwidthTps));
+ const layers=x.modelLayers||1, hidden=x.hidden||0, tp=Math.max(1,x.tp), ep=Math.max(1,x.ep);
+ const tpPayload=tp>1?4*layers*hidden*2*(tp-1)/tp:0;
+ const epPayload=ep>1?2*layers*Math.max(1,(x.model&&x.model.weight_fields&&x.model.weight_fields.num_experts_per_tok)||1)*hidden*2*(ep-1)/ep:0;
+ const commMs=link>0?(tpPayload+epPayload)/link*1000:0;
+ const computeMs=1000*perTokenFlops/Math.max(1,flops*gpus*eff);
+ const memoryMs=1000*weightBytes/Math.max(1,hbm*gpus*eff);
+ const tpot=computeMs+memoryMs+commMs;
  const ttft=1000*(2*totalParams*n('inputTokens'))/Math.max(1,flops*gpus*eff);
  const slaOK=ttft<=n('ttftSla')&&tpot<=n('tpotSla');
  const perfConc=Math.floor(tps*n('tpotSla')/1000);
- return {tps,tpot,ttft,conc: x.memConc==null?null:(slaOK?Math.min(x.memConc,perfConc):0)};
+ return {tps,tpot,ttft,conc:x.memConc==null?null:(slaOK?Math.min(x.memConc,perfConc):0)};
 }
 function measure(mem){
  const dec=n('decTps'),pre=n('preTps'),ttft=n('measTtft'),tpot=n('measTpot');
