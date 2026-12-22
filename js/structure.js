@@ -161,9 +161,31 @@
       { type: 'ffn-shared', params: result.ffnSharedParams },
       { type: 'ffn-expert', params: result.ffnExpertParams },
       { type: 'embed', params: result.embedParams },
-      { type: 'vision', params: result.visionParams },
-      { type: 'engram', params: result.engramParams || 0 }
+      { type: 'vision', params: result.visionParams }
     ].map(function (x) { return { type: x.type, bytes: x.params * bytesPerParam }; });
+  }
+  // External weight modules are model metadata, not architecture-specific UI cases.
+  // A module can declare params, parameter_count, or table_shapes [{ rows, dim }].
+  function externalWeightModules(model, result) {
+    var configured = (model.external_weight_modules || []).map(function (m) {
+      var params = Number(m.params || m.parameter_count || 0);
+      if (!params && Array.isArray(m.table_shapes)) params = m.table_shapes.reduce(function (sum, x) { return sum + Number(x.rows || 0) * Number(x.dim || 0); }, 0);
+      return Object.assign({}, m, { params: params });
+    });
+    // Backward compatibility: legacy Engram model fields are normalized to the generic contract.
+    var hasEngram = configured.some(function (m) { return m.id === 'engram'; });
+    var fields = model.fields || {};
+    if (!hasEngram && result.engramParams) configured.push({
+      id: 'engram', name: 'Engram', type: 'N-gram lookup tables', params: result.engramParams,
+      placement: fields.engram_offload_default === false ? 'GPU / 未指定' : 'CPU RAM / 本地 NVMe',
+      offload_target: fields.engram_offload_default === false ? 'unspecified' : 'host',
+      table_shapes: (fields.engram_num_embeddings || []).map(function (rows) { return { rows: rows, dim: fields.engram_head_dim || 0 }; }),
+      note: '独立查找表，不属于逐层 Transformer 权重。'
+    });
+    return configured.filter(function (m) { return m.params > 0; });
+  }
+  function externalModuleBytes(module, bytesPerParam) {
+    return module.bytes_per_param ? module.params * module.bytes_per_param : module.params * bytesPerParam;
   }
   function renderComposition(values, totalBytes) {
     var host = $('weightComposition');
@@ -286,25 +308,26 @@
     });
     $('allocationNote').textContent = 'GPU 数量 = TP × PP × EP。表格采用均分估算；Routed Experts 按 EP×TP 切分，其余 Transformer 权重按 TP 切分。当前模型层数为 ' + countLayers(model) + '，各 PP 阶段层数为 ' + alloc.stageCounts.join(' / ') + '。';
   }
-  function renderEngram(model, result, bytesPerParam) {
+  function renderExternalWeightModules(model, result, bytesPerParam) {
     var host = $('engramDetails');
     if (!host) return;
-    var params = result.engramParams || 0;
-    if (!params) { host.innerHTML = '<div class="composition-empty">当前模型没有独立 Engram 表。</div>'; return; }
-    var bytes = params * bytesPerParam;
-    var fields = model.fields || {};
-    var tables = fields.engram_num_embeddings || [];
-    var rows = tables.map(function (count, i) {
-      return '<div class="engram-table-row"><span>Table ' + (i + 1) + ' · ' + fmt(count, 0) + ' × ' + fmt(fields.engram_head_dim || 0, 0) + '</span><strong>' + gb(count * (fields.engram_head_dim || 0) * bytesPerParam) + ' GB</strong></div>';
+    var modules = externalWeightModules(model, result);
+    if (!modules.length) { host.innerHTML = '<div class="composition-empty">当前模型未配置独立外置权重模块。</div>'; return; }
+    host.innerHTML = modules.map(function (module) {
+      var bytes = externalModuleBytes(module, bytesPerParam);
+      var shapes = (module.table_shapes || []).map(function (shape, i) {
+        var count = Number(shape.rows || 0) * Number(shape.dim || 0);
+        return '<div class="engram-table-row"><span>' + (shape.name || ('Table ' + (i + 1))) + ' · ' + fmt(shape.rows, 0) + ' × ' + fmt(shape.dim, 0) + '</span><strong>' + gb(count * (module.bytes_per_param || bytesPerParam)) + ' GB</strong></div>';
+      }).join('');
+      var target = module.placement || (module.offload_target === 'host' ? 'CPU RAM / 本地 NVMe' : '外置存储 / 待确认');
+      return '<article class="external-weight-module"><div class="engram-kpis">' +
+        '<div><span>模块</span><strong>' + (module.name || module.id || 'External weights') + '</strong></div>' +
+        '<div><span>参数量</span><strong>' + shortParams(module.params) + '</strong></div>' +
+        '<div><span>当前精度估算</span><strong>' + gb(bytes) + ' GB</strong></div>' +
+        '<div><span>BF16 / FP16 等效</span><strong>' + gb(module.params * 2) + ' GB</strong></div>' +
+      '</div>' + (shapes ? '<div class="engram-table-list">' + shapes + '</div>' : '') +
+      '<div class="engram-placement"><strong>放置位置：' + target + '</strong><p>' + (module.note || '该模块独立于 Transformer 逐层权重统计，不计入 GPU Rank 权重分配。实际能否卸载及运行时驻留策略取决于推理后端实现。') + '</p></div></article>';
     }).join('');
-    host.innerHTML =
-      '<div class="engram-kpis">' +
-        '<div><span>Engram 参数量</span><strong>' + shortParams(params) + '</strong></div>' +
-        '<div><span>按当前精度估算</span><strong>' + gb(bytes) + ' GB</strong></div>' +
-        '<div><span>BF16 / FP16</span><strong>' + gb(params * 2) + ' GB</strong></div>' +
-      '</div>' +
-      '<div class="engram-table-list">' + rows + '</div>' +
-      '<div class="engram-placement"><strong>建议放置：CPU 内存 / 本地 NVMe</strong><p>Engram 是独立 N-gram 查找表，不属于逐层 Transformer 权重。启用支持 Engram offload 的推理后端时，可将表从 GPU 显存卸载到主机内存，内存不足时再结合本地 SSD；GPU 权重分布表不计入该容量。实际驻留内存、页缓存和 I/O 行为取决于后端实现。</p></div>';
   }
   function render() {
     var model = selectedModel();
@@ -314,11 +337,13 @@
     var bytesPerParam = precisionBytes();
     var result = calcWeight(model, bytesPerParam);
     var totalParams = result.totalParams || 0;
+    var modules = externalWeightModules(model, result);
+    var externalParams = modules.reduce(function (sum, m) { return sum + m.params; }, 0);
     var categories = categoryValues(result, bytesPerParam);
     $('kpiGrid').innerHTML = '';
     [
-      ['总参数量（含 Engram）', shortParams(totalParams + (result.engramParams || 0)), fmt(totalParams + (result.engramParams || 0), 0) + ' parameters'],
-      ['GPU 驻留权重', gb(result.totalBytes) + ' GB', '不含可卸载的 Engram'],
+      ['总参数量（含外置模块）', shortParams(totalParams + externalParams), fmt(totalParams + externalParams, 0) + ' parameters'],
+      ['GPU 驻留权重', gb(result.totalBytes) + ' GB', '不含独立外置权重模块'],
       ['平均单 GPU 权重', gb(result.totalBytes / (Number(tpSelect.value) * Number(ppSelect.value) * Number(epSelect.value))) + ' GB', '按 TP × PP × EP 计算'],
       ['最大单 GPU 权重', gb(allocate(model, result, bytesPerParam).max) + ' GB', '考虑 PP 阶段层数差异']
     ].forEach(function (item) {
@@ -335,7 +360,7 @@
     renderArchitecture(model);
     var compositionBytes = categories.reduce(function (sum, x) { return sum + x.bytes; }, 0);
     renderComposition(categories, compositionBytes);
-    renderEngram(model, result, bytesPerParam);
+    renderExternalWeightModules(model, result, bytesPerParam);
     renderModelScopeInfo(model, result, bytesPerParam);
     renderPatterns(result.patterns, result.legendTypes);
     renderAllocation(model, result, bytesPerParam);
