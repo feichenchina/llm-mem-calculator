@@ -4,10 +4,78 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>推理容量分析 — LLM Memory Calculator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/main.css">
 <style>
-.analysis-wrap{max-width:1440px;margin:28px auto;padding:0 24px 64px}.analysis-head{margin-bottom:24px}.analysis-head h1{font-size:28px;margin:0 0 8px}.analysis-head p,.muted{color:var(--text2);line-height:1.6}.analysis-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}.analysis-panel,.analysis-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px}.analysis-panel{position:sticky;top:18px}.analysis-panel h2,.analysis-card h2{font-size:17px;margin:0 0 16px}.a-field{margin:0 0 14px}.a-field label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px}.a-field input,.a-field select{width:100%;padding:10px 11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}.a-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.a-btn{border:0;border-radius:8px;padding:11px 16px;background:var(--accent);color:white;font-weight:700;cursor:pointer;width:100%}.a-tabs{display:flex;gap:8px;margin-bottom:14px}.a-tab{padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);cursor:pointer}.a-tab.active{background:var(--accent-light);border-color:var(--accent);color:var(--accent)}.a-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.a-kpi{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px}.a-kpi span{display:block;color:var(--text2);font-size:12px}.a-kpi strong{display:block;font:700 23px 'JetBrains Mono',monospace;margin-top:7px;overflow-wrap:anywhere}.a-kpi small{color:var(--text3)}.analysis-card{margin-bottom:16px;min-width:0}.a-table-wrap{overflow:auto}table.a-table{width:100%;border-collapse:collapse;font-size:13px} .a-table th,.a-table td{padding:10px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}.a-table th:first-child,.a-table td:first-child{text-align:left}.a-table th{color:var(--text2);font-weight:600}.a-note{font-size:12px;color:var(--text2);line-height:1.6;margin-top:12px}.a-bar{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;min-width:90px}.a-bar i{display:block;height:100%;background:var(--accent)}.a-mode{display:none}.a-mode.active{display:block}.a-status{font-size:12px;padding:4px 8px;border-radius:6px;background:var(--accent-light);color:var(--accent)}.a-warn{background:var(--orange-light);padding:12px;border-radius:8px;color:var(--text);font-size:12px;line-height:1.6}.a-good{color:var(--green)}.a-bad{color:var(--red)}@media(max-width:900px){.analysis-grid{grid-template-columns:1fr}.analysis-panel{position:static}.a-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.analysis-wrap{padding:0 12px 40px}.a-kpi strong{font-size:18px}.a-row{grid-template-columns:1fr}}
+:root{--a-ink:#172033;--a-muted:#718096;--a-line:#e8ebf2;--a-panel:#fff;--a-wash:#f6f8fc}
+[data-theme="dark"]{--a-ink:#e7eaf2;--a-muted:#9aa4b7;--a-line:#2a3040;--a-panel:#161b27;--a-wash:#101521}
+.analysis-wrap{max-width:1320px;margin:30px auto 0;padding:0 28px 72px}
+.analysis-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:24px}
+.analysis-eyebrow{font:600 11px var(--mono);letter-spacing:.12em;color:var(--accent);text-transform:uppercase;margin-bottom:8px}
+.analysis-head h1{font-size:30px;letter-spacing:-.035em;line-height:1.2;margin:0 0 8px;color:var(--text)}
+.analysis-head p{margin:0;color:var(--text2);font-size:14px}
+.analysis-head .head-tag{font:500 11px var(--mono);color:var(--text3);border:1px solid var(--border);border-radius:99px;padding:7px 11px;white-space:nowrap}
+.analysis-grid{display:grid;grid-template-columns:310px minmax(0,1fr);gap:22px;align-items:start}
+.analysis-panel,.analysis-card{background:var(--a-panel);border:1px solid var(--a-line);border-radius:13px}
+.analysis-panel{padding:21px;position:sticky;top:72px}
+.panel-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px}
+.panel-top h2{font-size:15px;font-weight:700;margin:0}
+.panel-step{font:600 10px var(--mono);color:var(--text3);letter-spacing:.08em}
+.a-section-label{font:600 10px var(--mono);letter-spacing:.1em;color:var(--text3);text-transform:uppercase;padding:13px 0 9px;border-top:1px solid var(--a-line);margin-top:3px}
+.a-field{margin:0 0 11px;min-width:0}
+.a-field label{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px}
+.a-field input,.a-field select{width:100%;min-width:0;height:37px;padding:8px 10px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text);font:500 13px var(--sans);transition:border .15s,box-shadow .15s}
+.a-field input:focus,.a-field select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.a-field input[type=number]{font-family:var(--mono);font-size:12px}
+.a-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.a-btn{height:40px;border:0;border-radius:8px;padding:0 16px;background:var(--accent);color:#fff;font-weight:700;font-size:13px;cursor:pointer;width:100%;margin-top:4px;transition:filter .15s,transform .15s}
+.a-btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.a-note{font-size:11px;color:var(--text3);line-height:1.65;margin-top:11px}
+main{min-width:0}
+.capacity-hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#202b50 0%,#303d76 58%,#4855a0 100%);border-radius:15px;padding:25px 27px;color:#fff;margin-bottom:14px;min-height:190px}
+.capacity-hero:after{content:"";position:absolute;width:290px;height:290px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-55px;top:-145px;box-shadow:0 0 0 34px rgba(255,255,255,.035),0 0 0 70px rgba(255,255,255,.025)}
+.hero-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between}
+.hero-label{font:600 10px var(--mono);letter-spacing:.13em;color:rgba(255,255,255,.68)}
+.hero-mode{font-size:11px;color:#e1e6ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:5px 9px}
+.hero-number-row{position:relative;z-index:1;display:flex;align-items:baseline;gap:12px;margin:17px 0 7px}
+.hero-number{font:700 clamp(42px,5vw,58px)/1 var(--mono);letter-spacing:-.06em;color:#fff}
+.hero-unit{font-size:14px;color:rgba(255,255,255,.75)}
+.hero-caption{position:relative;z-index:1;font-size:12px;color:rgba(255,255,255,.72)}
+.hero-bottom{position:relative;z-index:1;display:flex;gap:22px;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.17)}
+.hero-meta span{display:block;font-size:10px;color:rgba(255,255,255,.58);margin-bottom:4px}
+.hero-meta strong{font:600 13px var(--mono);color:#fff}
+.a-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-bottom:15px}
+.a-kpi{background:var(--a-panel);border:1px solid var(--a-line);border-radius:11px;padding:14px 15px;min-width:0}
+.a-kpi span{display:block;color:var(--text2);font-size:11px;font-weight:600}
+.a-kpi strong{display:block;font:600 20px var(--mono);margin:7px 0 4px;color:var(--text);overflow-wrap:anywhere;letter-spacing:-.04em}
+.a-kpi small{font-size:10px;color:var(--text3)}
+.analysis-card{padding:20px 21px;margin-bottom:14px;min-width:0}
+.card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.card-heading h2{font-size:14px;font-weight:700;margin:0;color:var(--text)}
+.card-kicker{font:500 10px var(--mono);color:var(--text3)}
+.a-status{font:600 10px var(--sans);padding:4px 8px;border-radius:99px;background:var(--accent-light);color:var(--accent);white-space:nowrap}
+.a-table-wrap{overflow:auto;margin:0 -3px}
+table.a-table{width:100%;border-collapse:collapse;font-size:12px}
+.a-table th,.a-table td{padding:10px 11px;border-bottom:1px solid var(--a-line);text-align:right;white-space:nowrap}
+.a-table th:first-child,.a-table td:first-child{text-align:left}
+.a-table th{font-size:10px;letter-spacing:.02em;color:var(--text3);font-weight:600;background:var(--a-wash)}
+.a-table td{color:var(--text2)}
+.a-table tbody tr:last-child td{border-bottom:0}
+.a-table td:first-child{font-weight:600;color:var(--text)}
+.a-tabs{display:inline-flex;gap:3px;padding:3px;background:var(--a-wash);border:1px solid var(--a-line);border-radius:8px;margin-bottom:16px}
+.a-tab{padding:7px 13px;border:0;border-radius:6px;background:transparent;color:var(--text2);font-size:11px;font-weight:600;cursor:pointer}
+.a-tab.active{background:var(--a-panel);color:var(--accent);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+.a-mode{display:none}.a-mode.active{display:block}
+.a-mode .a-row{max-width:690px}
+.a-mode .a-field{margin-bottom:13px}
+.a-mode .a-kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0 0}
+.a-mode .a-kpi{background:var(--a-wash);padding:12px}
+.a-mode .a-kpi strong{font-size:17px}
+.a-warn{background:var(--a-wash);border:1px solid var(--a-line);border-left:3px solid var(--orange);padding:12px 14px;border-radius:7px;color:var(--text2);font-size:11px;line-height:1.65;margin-top:15px}
+.a-good{color:var(--green)!important}.a-bad{color:var(--red)!important}
+@media(max-width:1000px){.analysis-grid{grid-template-columns:270px minmax(0,1fr);gap:14px}.analysis-panel{padding:16px}.analysis-card{padding:17px}.a-mode .a-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.analysis-wrap{padding:0 15px 48px;margin-top:20px}.analysis-head{align-items:flex-start;flex-direction:column;gap:10px}.analysis-head h1{font-size:25px}.analysis-grid{grid-template-columns:1fr}.analysis-panel{position:static}.capacity-hero{padding:21px}.a-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.analysis-wrap{padding-left:11px;padding-right:11px}.a-row{gap:7px}.analysis-panel,.analysis-card{padding:15px}.a-kpi{padding:11px}.a-kpi strong{font-size:17px}.hero-bottom{gap:14px;flex-wrap:wrap}.hero-number{font-size:42px}}
 </style>
 </head>
 <body>
@@ -20,45 +88,81 @@
 <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">◐</button>
 </div></nav>
 <div class="analysis-wrap">
-<header class="analysis-head"><h1>推理容量分析</h1><p>统一分析 KV Cache、并行通信开销，以及硬件与 SLA 约束下的最大并发。理论估算与实测基线双模式。</p></header>
+<header class="analysis-head">
+<div><div class="analysis-eyebrow">INFERENCE / CAPACITY PLANNER</div><h1>推理容量分析</h1><p>从显存占用、并行通信到 SLA 约束，评估模型部署的服务容量。</p></div>
+<div class="head-tag">THEORY MODEL + BENCHMARK</div>
+</header>
 <div class="analysis-grid">
 <aside class="analysis-panel">
-<h2>模型与部署配置</h2>
+<div class="panel-top"><h2>部署配置</h2><span class="panel-step">01 / CONFIG</span></div>
 <div class="a-field"><label>模型</label><select id="model"></select></div>
 <div class="a-field"><label>GPU 型号</label><select id="gpu"></select></div>
-<div class="a-row"><div class="a-field"><label>GPU 数量</label><input id="gpuCount" type="number" min="1" value="8"></div><div class="a-field"><label>上下文长度 (tokens)</label><input id="ctx" type="number" min="1" value="32768"></div></div>
+<div class="a-row"><div class="a-field"><label>GPU 数量</label><input id="gpuCount" type="number" min="1" value="8"></div><div class="a-field"><label>上下文长度</label><input id="ctx" type="number" min="1" value="32768"></div></div>
+<div class="a-section-label">PARALLELISM</div>
 <div class="a-row"><div class="a-field"><label>TP</label><input id="tp" type="number" min="1" value="8"></div><div class="a-field"><label>PP</label><input id="pp" type="number" min="1" value="1"></div></div>
 <div class="a-row"><div class="a-field"><label>DP</label><input id="dp" type="number" min="1" value="1"></div><div class="a-field"><label>EP</label><input id="ep" type="number" min="1" value="8"></div></div>
+<div class="a-section-label">PRECISION & REQUEST</div>
 <div class="a-row"><div class="a-field"><label>权重精度</label><select id="wt"><option value="2">BF16</option><option value="1" selected>FP8</option><option value="0.6">FP4 (est.)</option></select></div><div class="a-field"><label>KV 精度</label><select id="kv"><option value="2" selected>BF16</option><option value="1">FP8</option><option value="0.5">FP4</option></select></div></div>
-<div class="a-field"><label>输入长度 / 输出长度 (tokens)</label><div class="a-row"><input id="inputTokens" type="number" value="4096" min="1"><input id="outputTokens" type="number" value="1024" min="1"></div></div>
+<div class="a-field"><label>输入 / 输出长度 (tokens)</label><div class="a-row"><input id="inputTokens" type="number" value="4096" min="1"><input id="outputTokens" type="number" value="1024" min="1"></div></div>
 <div class="a-field"><label>SLA：TTFT P95 / TPOT (ms)</label><div class="a-row"><input id="ttftSla" type="number" value="2000" min="1"><input id="tpotSla" type="number" value="50" min="1"></div></div>
-<button class="a-btn" id="run">重新计算</button>
-<p class="a-note">显存计算沿用 Deploy 页的模型权重与 KV 分层逻辑。GPU 数量应与 TP × PP × DP 对应；EP 是专家并行维度，通常受 TP/DP 拓扑约束。</p>
+<button class="a-btn" id="run">更新容量分析　→</button>
+<p class="a-note">GPU 数量通常应与 TP × PP × DP 对应。EP 为专家并行维度，需结合 TP / DP 拓扑配置。</p>
 </aside>
 <main>
+<section class="capacity-hero">
+<div class="hero-top"><span class="hero-label">MAX SUPPORTED CONCURRENCY</span><span class="hero-mode" id="finalSub">理论模型 · 显存/性能/SLA 取最小</span></div>
+<div class="hero-number-row"><strong class="hero-number" id="finalConc">—</strong><span class="hero-unit">并发请求</span></div>
+<div class="hero-caption">在当前模型、硬件配置及 SLA 约束下的估算并发上限</div>
+<div class="hero-bottom"><div class="hero-meta"><span>显存容量上限</span><strong id="memConc">—</strong></div><div class="hero-meta"><span>当前计算模式</span><strong id="heroModeName">理论估算</strong></div><div class="hero-meta"><span>GPU 配置</span><strong id="heroGpu">8 × GPU</strong></div></div>
+</section>
 <div class="a-kpis">
-<div class="a-kpi"><span>单 Token KV</span><strong id="perToken">—</strong><small>全模型、单序列</small></div>
+<div class="a-kpi"><span>单 Token KV</span><strong id="perToken">—</strong><small>全模型 · 单序列</small></div>
 <div class="a-kpi"><span>当前上下文 KV</span><strong id="seqKv">—</strong><small>单序列总量</small></div>
-<div class="a-kpi"><span>显存并发上限</span><strong id="memConc">—</strong><small>按最紧张 PP stage</small></div>
-<div class="a-kpi"><span>综合 SLA 并发</span><strong id="finalConc">—</strong><small id="finalSub">等待计算</small></div>
+<div class="a-kpi"><span>输入上下文</span><strong id="inputSummary">4,096</strong><small>tokens / request</small></div>
 </div>
-<section class="analysis-card"><h2>每层 KV Cache 明细 <span class="a-status">按单序列</span></h2><div class="a-table-wrap"><table class="a-table"><thead><tr><th>层</th><th>层类型</th><th>KV / 状态</th><th>Indexer</th><th>合计</th><th>占比</th></tr></thead><tbody id="layerRows"></tbody></table></div><p class="a-note" id="layerNote"></p></section>
-<section class="analysis-card"><h2>并行策略通信量估算</h2><div class="a-table-wrap"><table class="a-table"><thead><tr><th>并行维度</th><th>典型通信操作</th><th>单层 / 单步数据量</th><th>全模型 / 单步</th><th>说明</th></tr></thead><tbody id="commRows"></tbody></table></div><p class="a-note">通信数据量为算法层面的 payload 估算，不等于物理链路实际流量；未计入协议头、重传、拓扑绕行、融合算子和框架额外 buffer。TP 的 All-Reduce 以 hidden size、激活精度和 ring 算法估算；EP 以 MoE token dispatch/combine 估算。</p></section>
-<section class="analysis-card"><h2>最大并发与 SLA 分析</h2>
+<section class="analysis-card">
+<div class="card-heading"><h2>KV Cache 分层明细</h2><span class="a-status">PER SEQUENCE</span></div>
+<div class="a-table-wrap"><table class="a-table"><thead><tr><th>层</th><th>层类型</th><th>KV / 状态</th><th>Indexer</th><th>合计</th><th>占比</th></tr></thead><tbody id="layerRows"></tbody></table></div>
+<p class="a-note" id="layerNote"></p>
+</section>
+<section class="analysis-card">
+<div class="card-heading"><h2>并行策略通信开销</h2><span class="card-kicker">DECODE · PER TOKEN</span></div>
+<div class="a-table-wrap"><table class="a-table"><thead><tr><th>并行维度</th><th>典型通信操作</th><th>单层 / 单步数据量</th><th>全模型 / 单步</th><th>说明</th></tr></thead><tbody id="commRows"></tbody></table></div>
+<p class="a-note">通信数据量为算法层面的 payload 估算，不等于物理链路实际流量；未计入协议头、重传、拓扑绕行、融合算子和框架额外 buffer。TP 按 Ring All-Reduce 估算，EP 按 MoE token dispatch / combine 估算。</p>
+</section>
+<section class="analysis-card">
+<div class="card-heading"><h2>吞吐与 SLA 容量评估</h2><span class="card-kicker">02 / CAPACITY MODEL</span></div>
 <div class="a-tabs"><button class="a-tab active" data-mode="theory">理论估算</button><button class="a-tab" data-mode="measured">实测基线</button></div>
 <div class="a-mode active" id="theory">
-<div class="a-row"><div class="a-field"><label>GPU 峰值算力 (TFLOPS, 对应精度)</label><input id="flops" type="number" value="1000" min="1"></div><div class="a-field"><label>显存带宽 (TB/s)</label><input id="hbm" type="number" value="8" min="0.01" step="0.1"></div></div>
-<div class="a-row"><div class="a-field"><label>GPU 互联带宽 (GB/s, 单向)</label><input id="link" type="number" value="400" min="0.01"></div><div class="a-field"><label>有效利用率 (0-1)</label><input id="efficiency" type="number" value="0.45" min="0.01" max="1" step="0.05"></div></div>
-<p class="a-note">理论模型以 Decode 每 Token 读取权重的带宽下界、2×参数量 FLOPs 估算计算下界，并用 TP/EP 通信开销修正。峰值算力和带宽请按所选精度、单卡规格填写；默认值仅用于演示，不代表特定 GPU 实测。</p>
-<div class="a-kpis"><div class="a-kpi"><span>理论 Decode 吞吐</span><strong id="theoryTps">—</strong><small>aggregate tokens/s</small></div><div class="a-kpi"><span>单请求 TPOT 估算</span><strong id="theoryTpot">—</strong><small>ms/token</small></div><div class="a-kpi"><span>TTFT 估算</span><strong id="theoryTtft">—</strong><small>Prefill compute lower bound</small></div><div class="a-kpi"><span>理论 SLA 并发</span><strong id="theoryConc">—</strong><small>与显存上限取小</small></div></div>
+<div class="a-row"><div class="a-field"><label>GPU 峰值算力 (TFLOPS)</label><input id="flops" type="number" value="1000" min="1"></div><div class="a-field"><label>显存带宽 (TB/s)</label><input id="hbm" type="number" value="8" min="0.01" step="0.1"></div></div>
+<div class="a-row"><div class="a-field"><label>GPU 互联带宽 (GB/s · 单向)</label><input id="link" type="number" value="400" min="0.01"></div><div class="a-field"><label>有效利用率 (0–1)</label><input id="efficiency" type="number" value="0.45" min="0.01" max="1" step="0.05"></div></div>
+<p class="a-note">以 Decode 每 Token 权重读取带宽下界、2×参数量 FLOPs 估算计算下界，并用 TP / EP 通信开销修正。硬件参数需按对应精度填写；默认值仅作演示。</p>
+<div class="a-kpis">
+<div class="a-kpi"><span>理论 Decode 吞吐</span><strong id="theoryTps">—</strong><small>aggregate tokens/s</small></div>
+<div class="a-kpi"><span>单请求 TPOT</span><strong id="theoryTpot">—</strong><small>ms / token</small></div>
+<div class="a-kpi"><span>TTFT 估算</span><strong id="theoryTtft">—</strong><small>ms · Prefill 下界</small></div>
+<div class="a-kpi"><span>理论 SLA 并发</span><strong id="theoryConc">—</strong><small>受显存上限约束</small></div>
+</div>
 </div>
 <div class="a-mode" id="measured">
-<div class="a-row"><div class="a-field"><label>实测 Prefill 吞吐 (tokens/s, aggregate)</label><input id="preTps" type="number" value="12000" min="0"></div><div class="a-field"><label>实测 Decode 吞吐 (tokens/s, aggregate)</label><input id="decTps" type="number" value="3000" min="0"></div></div>
+<div class="a-row"><div class="a-field"><label>实测 Prefill 吞吐 (tokens/s)</label><input id="preTps" type="number" value="12000" min="0"></div><div class="a-field"><label>实测 Decode 吞吐 (tokens/s)</label><input id="decTps" type="number" value="3000" min="0"></div></div>
 <div class="a-row"><div class="a-field"><label>实测 P95 TTFT (ms)</label><input id="measTtft" type="number" value="1500" min="0"></div><div class="a-field"><label>实测 P95 TPOT (ms)</label><input id="measTpot" type="number" value="35" min="0"></div></div>
-<div class="a-kpis"><div class="a-kpi"><span>Decode SLA 并发上限</span><strong id="measDecConc">—</strong><small>Decode TPS × TPOT SLA</small></div><div class="a-kpi"><span>Prefill SLA 状态</span><strong id="measPreStatus">—</strong><small>P95 TTFT 与目标比较</small></div><div class="a-kpi"><span>实测 SLA 并发</span><strong id="measConc">—</strong><small>与显存上限取小</small></div><div class="a-kpi"><span>综合并发</span><strong id="measFinal">—</strong><small>所选模式输出</small></div></div>
+<div class="a-kpis">
+<div class="a-kpi"><span>Decode SLA 并发</span><strong id="measDecConc">—</strong><small>Decode TPS × TPOT SLA</small></div>
+<div class="a-kpi"><span>Prefill SLA 状态</span><strong id="measPreStatus">—</strong><small>P95 TTFT 与目标比较</small></div>
+<div class="a-kpi"><span>实测 SLA 并发</span><strong id="measConc">—</strong><small>受显存上限约束</small></div>
+<div class="a-kpi"><span>综合并发</span><strong id="measFinal">—</strong><small>当前实测模式</small></div>
+</div>
 </div>
 <p class="a-warn" id="slaWarning">并发估算是容量规划参考，不构成 SLA 保证。生产结果必须通过目标模型、上下文分布、请求到达过程、调度器和真实拓扑压测校准。</p>
 </section>
 </main></div></div>
 <script src="js/data.js"></script><script src="js/calc.js"></script><script src="js/calc_weight.js"></script><script src="js/moe-engine.js"></script><script src="js/calc_deploy.js"></script><script src="js/analysis.js"></script>
+<script>
+(function(){
+const update=()=>{const c=document.getElementById('gpuCount'),g=document.getElementById('gpu'),i=document.getElementById('inputTokens');const hero=document.getElementById('heroGpu'),summary=document.getElementById('inputSummary');if(hero&&c&&g)hero.textContent=c.value+' × '+(g.options[g.selectedIndex]?.text||'GPU');if(summary&&i)summary.textContent=(Number(i.value)||0).toLocaleString('en-US')};
+['gpuCount','gpu','inputTokens'].forEach(id=>document.getElementById(id)?.addEventListener('change',update));update();
+document.querySelectorAll('.a-tab').forEach(b=>b.addEventListener('click',()=>{const m=document.getElementById('heroModeName');if(m)m.textContent=b.dataset.mode==='theory'?'理论估算':'实测基线'}));
+})();
+</script>
 </body></html>
