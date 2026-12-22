@@ -20,7 +20,7 @@ function render(){
  const perTok=kvRes.perTokenBytes||totalKv/ctx;
  $('perToken').textContent=fmt(perTok);$('seqKv').textContent=fmt(totalKv);
  const deploy=calcDeploy(model,{wtPrecB:wt,kvPrecB:kv,idxB:kv,tokens:ctx,batch:1,tp,pp,ep,cp:1,dp,idxTp:tp,includeDraft:false,includeLinear:true,gpuId:$('gpu').value,mode:'unified'});
- const memConc=deploy.maxConcurrency;
+ const memConc=deploy.maxConcurrency==null?null:deploy.maxConcurrency*dp;
  $('memConc').textContent=memConc==null?'—':num(memConc);
  const L=model.fields.num_hidden_layers||1;
  const kvLayers=Array.isArray(kvRes.kvLayerBytes)?kvRes.kvLayerBytes:null;
@@ -59,35 +59,48 @@ function render(){
  const measured=measure(memConc);
  $('theoryTps').textContent=num(theoretical.tps);$('theoryTpot').textContent=theoretical.tpot.toFixed(2);$('theoryTtft').textContent=theoretical.ttft.toFixed(0);
  $('theoryConc').textContent=theoretical.conc==null?'—':num(theoretical.conc);
- $('measDecConc').textContent=num(measured.decConc);$('measPreStatus').textContent=measured.prefillOK?'PASS':'FAIL';$('measPreStatus').className=measured.prefillOK?'a-good':'a-bad';
+ $('measDecConc').textContent=num(measured.decConc);$('measPreStatus').textContent=measured.prefillOK?'PASS':'FAIL';$('measPreStatus').className=measured.prefillOK?'a-good':'a-bad';const preDetail=$('measPreDetail');if(preDetail)preDetail.textContent='Prefill 可接纳约 '+measured.preReqRate.toFixed(2)+' req/s';
  $('measConc').textContent=measured.conc==null?'—':num(measured.conc);$('measFinal').textContent=measured.conc==null?'—':num(measured.conc);
  const chosen=mode==='theory'?theoretical.conc:measured.conc;
  $('finalConc').textContent=chosen==null?'—':num(chosen);$('finalSub').textContent=mode==='theory'?'理论模型 · 显存/性能/SLA 取最小': '实测基线 · P95 SLA 约束';
  $('slaWarning').textContent=(gpuMatch?'GPU 数量与 TP×PP×DP 一致。':'配置提醒：GPU 数量 '+gpuCount+' 与 TP×PP×DP='+tp*pp*dp+' 不一致。')+' 理论估算参数来自用户输入，通信模型为近似 payload；当前显存并发使用现有 Deploy 估算。激活峰值、碎片、KV block、调度策略和多租户开销需通过实机压测校准。';
 }
 function theory(x){
- const gpus=Math.max(1,n('gpuCount')),eff=Math.min(1,Math.max(.01,n('efficiency'))),flops=n('flops')*1e12,hbm=n('hbm')*1e12,link=n('link')*1e9;
- const totalParams=x.params||1, weightBytes=totalParams*x.wt, perTokenFlops=2*totalParams;
+ const gpus=Math.max(1,n('gpuCount')),dp=Math.max(1,x.dp||1),replicaGpus=Math.max(1,gpus/dp);
+ const eff=Math.min(1,Math.max(.01,n('efficiency'))),flops=n('flops')*1e12,hbm=n('hbm')*1e12,link=n('link')*1e9;
+ const totalParams=x.params||1,weightBytes=totalParams*x.wt,perTokenFlops=2*totalParams;
+ // Aggregate Decode throughput: compute roofline vs. weight-read bandwidth.
  const computeTps=flops*gpus*eff/perTokenFlops;
- const bandwidthTps=hbm*eff*Math.max(1,x.dp||1)/Math.max(1,x.weightPerGPU||weightBytes);
+ const bandwidthTps=hbm*eff*dp/Math.max(1,x.weightPerGPU||weightBytes);
  const tps=Math.max(0,Math.min(computeTps,bandwidthTps));
- const layers=x.modelLayers||1, hidden=x.hidden||0, tp=Math.max(1,x.tp), ep=Math.max(1,x.ep);
+ const layers=x.modelLayers||1,hidden=x.hidden||0,tp=Math.max(1,x.tp),ep=Math.max(1,x.ep);
  const tpPayload=tp>1?4*layers*hidden*2*(tp-1)/tp:0;
  const epPayload=ep>1?2*layers*Math.max(1,x.topk||1)*hidden*2*(ep-1)/ep:0;
  const commMs=link>0?(tpPayload+epPayload)/link*1000:0;
  const computeMs=1000*(perTokenFlops/Math.max(1,tp*Math.max(1,x.pp||1)))/Math.max(1,flops*eff);
  const memoryMs=1000*Math.max(1,x.weightPerGPU||weightBytes)/Math.max(1,hbm*eff);
  const tpot=computeMs+memoryMs+commMs;
- const ttft=1000*(2*totalParams*n('inputTokens'))/Math.max(1,flops*gpus*eff);
+ // One request is served by one DP replica, not by all DP replicas at once.
+ const ttft=1000*(perTokenFlops*n('inputTokens'))/Math.max(1,flops*replicaGpus*eff);
  const slaOK=ttft<=n('ttftSla')&&tpot<=n('tpotSla');
- const perfConc=Math.floor(tps*n('tpotSla')/1000);
- return {tps,tpot,ttft,conc:x.memConc==null?null:(slaOK?Math.min(x.memConc,perfConc):0)};
+ // Prefill is a compute-bound upper estimate; real prefill throughput must be calibrated.
+ const preTps=computeTps;
+ const preReqRate=preTps/Math.max(1,n('inputTokens'));
+ const decReqRate=tps/Math.max(1,n('outputTokens'));
+ const reqRate=Math.min(preReqRate,decReqRate);
+ const estimatedInFlight=reqRate*(ttft+n('outputTokens')*tpot)/1000;
+ const perfConc=Math.floor(estimatedInFlight);
+ return {tps,tpot,ttft,preTps,preReqRate,conc:x.memConc==null?null:(slaOK?Math.min(x.memConc,perfConc):0)};
 }
 function measure(mem){
  const dec=n('decTps'),pre=n('preTps'),ttft=n('measTtft'),tpot=n('measTpot');
- const prefillOK=ttft<=n('ttftSla')&&ttft>0&&tpot>0&&tpot<=n('tpotSla');
+ const preReqRate=pre/Math.max(1,n('inputTokens'));
+ const decReqRate=dec/Math.max(1,n('outputTokens'));
+ const prefillOK=ttft>0&&tpot>0&&ttft<=n('ttftSla')&&tpot<=n('tpotSla')&&pre>0&&dec>0;
  const decConc=Math.floor(dec*n('tpotSla')/1000);
- return {decConc,prefillOK,conc:mem==null?null:(prefillOK?Math.min(mem,decConc):0)};
+ const reqRate=Math.min(preReqRate,decReqRate);
+ const estimatedInFlight=Math.floor(reqRate*(ttft+n('outputTokens')*tpot)/1000);
+ return {decConc,preReqRate,prefillOK,conc:mem==null?null:(prefillOK?Math.min(mem,estimatedInFlight):0)};
 }
 render();
 })();
