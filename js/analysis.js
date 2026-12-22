@@ -55,7 +55,7 @@ function render(){
  ].map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
  const gpu=gpuOptions.find(g=>g.id===$('gpu').value),gpuCount=Math.max(1,n('gpuCount'));
  const gpuMatch=tp*pp*dp===gpuCount;
- const theoretical=theory({params,wt,hidden,ctx,seqTokens,tp,ep,pp,gpu,perTok,memConc,totalKv,modelLayers:L});
+ const theoretical=theory({params,wt,hidden,ctx,seqTokens,tp,ep,pp,gpu,perTok,memConc,totalKv,modelLayers:L,topk:Math.max(1,wf.num_experts_per_tok||1)});
  const measured=measure(memConc);
  $('theoryTps').textContent=num(theoretical.tps);$('theoryTpot').textContent=theoretical.tpot.toFixed(2);$('theoryTtft').textContent=theoretical.ttft.toFixed(0);
  $('theoryConc').textContent=theoretical.conc==null?'—':num(theoretical.conc);
