@@ -50,17 +50,60 @@
     });
     var defaultModel = MODEL_DATA.models.find(function (m) { return m.id === 'deepseek-v4-pro'; }) || MODEL_DATA.models[0];
     modelSelect.value = defaultModel.id;
+    updatePrecisionOptions(defaultModel, true);
+  }
+  function updatePrecisionOptions(model, resetIfUnavailable) {
+    var old = precisionSelect.value;
+    precisionSelect.innerHTML = '';
+    var supported = model && model.modelscope_precision_support;
     (MODEL_DATA.weight_precision_options || []).forEach(function (p) {
-      addOption(precisionSelect, p.id, p.label + ' (' + p.bytes_per_element + ' B/param)');
+      var variant = supported ? supported[p.id] : null;
+      var label = variant ? variant.label : p.label + ' (' + p.bytes_per_element + ' B/param)';
+      var option = document.createElement('option');
+      option.value = p.id;
+      option.textContent = label + (supported && !variant ? ' · ModelScope 未找到，暂不可选' : '');
+      option.disabled = !!supported && !variant;
+      precisionSelect.appendChild(option);
     });
-    precisionSelect.value = 'fp8_int8';
+    if (supported) {
+      var available = (MODEL_DATA.weight_precision_options || []).filter(function (p) { return !!supported[p.id]; });
+      precisionSelect.value = (!resetIfUnavailable && supported[old]) ? old : (available[0] ? available[0].id : '');
+    } else {
+      precisionSelect.value = (MODEL_DATA.weight_precision_options || []).some(function (p) { return p.id === old; }) ? old : 'fp8_int8';
+    }
+  }
   }
   function selectedModel() {
     return MODEL_DATA.models.find(function (m) { return m.id === modelSelect.value; }) || null;
   }
   function precisionBytes() {
+    var model = selectedModel();
     var p = MODEL_DATA.weight_precision_options.find(function (x) { return x.id === precisionSelect.value; });
     return p ? p.bytes_per_element : 1;
+  }
+  function renderModelScopeInfo(model, result, bytesPerParam) {
+    var host = $('modelScopeInfo');
+    if (!host) return;
+    var variants = model.modelscope_precision_support;
+    var variant = variants && variants[precisionSelect.value];
+    if (!variant) {
+      host.innerHTML = '<div class="composition-empty">当前模型 / 精度组合尚未核实 ModelScope checkpoint，因此不提供下载链接。</div>';
+      return;
+    }
+    var estimated = ((result.totalParams || 0) + (result.engramParams || 0)) * bytesPerParam;
+    var actual = variant.actual_bytes;
+    var delta = estimated > 0 ? (actual - estimated) / estimated * 100 : 0;
+    var sizeText = actual >= 1e12 ? (actual / 1e12).toFixed(2) + ' TB' : (actual / 1e9).toFixed(2) + ' GB';
+    var compareText = estimated > 0 ? (delta > 0 ? '+' : '') + delta.toFixed(1) + '%' : '—';
+    host.innerHTML =
+      '<div class="modelscope-summary">' +
+        '<div><span>ModelScope checkpoint</span><strong>' + sizeText + '</strong></div>' +
+        '<div><span>结构估算（含 Engram）</span><strong>' + gb(estimated) + ' GB</strong></div>' +
+        '<div><span>实际 vs 估算</span><strong>' + compareText + '</strong></div>' +
+      '</div>' +
+      '<div class="modelscope-meta"><span>实际张量类型：' + variant.format + '</span><span>' + variant.note + '</span></div>' +
+      '<a class="modelscope-link" href="' + variant.repo_url + '" target="_blank" rel="noopener">打开对应 ModelScope 权重仓库 ↗</a>' +
+      '<p class="modelscope-caveat">对比口径：结构估算按当前选项的统一 bytes/parameter 近似，并将 Engram 纳入；ModelScope 为真实混合量化 checkpoint 文件体积。两者差异还会受到分组 Scale、未建模的 MTP / 辅助张量、对齐与元数据影响，不能把差值直接解释为计算错误。</p>';
   }
   function getParam(model, key) {
     var wf = model.weight_fields || {}, f = model.fields || {};
@@ -268,6 +311,7 @@
     var model = selectedModel();
     if (!model) return;
     currentModel = model;
+    updatePrecisionOptions(model, false);
     var bytesPerParam = precisionBytes();
     var result = calcWeight(model, bytesPerParam);
     var totalParams = result.totalParams || 0;
@@ -293,12 +337,12 @@
     var compositionBytes = categories.reduce(function (sum, x) { return sum + x.bytes; }, 0);
     renderComposition(categories, compositionBytes);
     renderEngram(model, result, bytesPerParam);
+    renderModelScopeInfo(model, result, bytesPerParam);
     renderPatterns(result.patterns, result.legendTypes);
     renderAllocation(model, result, bytesPerParam);
   }
-  [modelSelect, precisionSelect, tpSelect, ppSelect, epSelect].forEach(function (el) {
-    el.addEventListener('change', render);
-  });
+  modelSelect.addEventListener('change', function () { updatePrecisionOptions(selectedModel(), true); render(); });
+  [precisionSelect, tpSelect, ppSelect, epSelect].forEach(function (el) { el.addEventListener('change', render); });
   var themeToggle = $('themeToggle');
   if (themeToggle) {
     themeToggle.addEventListener('click', function () {
