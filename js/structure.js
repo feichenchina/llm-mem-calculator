@@ -89,7 +89,8 @@
       host.innerHTML = '<div class="composition-empty">当前模型 / 精度组合尚未核实 ModelScope checkpoint，因此不提供下载链接。</div>';
       return;
     }
-    var estimated = ((result.totalParams || 0) + (result.engramParams || 0)) * bytesPerParam;
+    var externalBytes = externalWeightModules(model, result).reduce(function (sum, module) { return sum + externalModuleBytes(module, bytesPerParam); }, 0);
+    var estimated = (result.totalParams || 0) * bytesPerParam + externalBytes;
     var actual = variant.actual_bytes;
     var delta = estimated > 0 ? (actual - estimated) / estimated * 100 : 0;
     var sizeText = actual >= 1e12 ? (actual / 1e12).toFixed(2) + ' TB' : (actual / 1e9).toFixed(2) + ' GB';
