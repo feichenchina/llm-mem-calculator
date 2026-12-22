@@ -72,7 +72,6 @@
       precisionSelect.value = (MODEL_DATA.weight_precision_options || []).some(function (p) { return p.id === old; }) ? old : 'fp8_int8';
     }
   }
-  }
   function selectedModel() {
     return MODEL_DATA.models.find(function (m) { return m.id === modelSelect.value; }) || null;
   }
