@@ -66,6 +66,11 @@
     </div>
   </section>
 
+  <section class="structure-panel engram-panel">
+    <div class="panel-heading"><div><h2>Engram 独立模块 / CPU Offload</h2><p>单独统计 N-gram 表容量，不混入 GPU 驻留权重</p></div><span class="panel-tag">Host Memory</span></div>
+    <div id="engramDetails"></div>
+  </section>
+
   <section class="structure-panel">
     <div class="panel-heading"><div><h2>GPU 权重分布估算</h2><p>按 PP 阶段切分层，按 TP / EP 分摊对应权重</p></div><span class="panel-tag" id="gpuCountTag">—</span></div>
     <div class="allocation-summary" id="allocationSummary"></div>
@@ -78,7 +83,8 @@
   <section class="structure-panel">
     <div class="panel-heading"><div><h2>计算口径与边界</h2><p>理解估算结果时需要注意的假设</p></div></div>
     <ul class="assumption-list">
-      <li>参数量与权重分类直接复用项目现有 <code>calcWeight()</code> 计算结果，与 Weights 页面保持同一套公式和精度口径。</li>
+      <li>Transformer / Vision 权重沿用 <code>calcWeight()</code>；Engram 作为独立外置模块单独计量。总参数量包含 Engram，GPU 驻留权重与 GPU Rank 分配不包含 Engram。</li>
+      <li>Engram 容量按当前权重精度估算；CPU RAM / SSD 是否可用以及具体卸载机制，取决于推理后端是否实现 Engram 外置加载。</li>
       <li>TP 按 Attention、Dense FFN、Shared Expert 等张量并行分摊；Routed Experts 按 EP × TP 分摊；PP 按连续层数尽可能均匀地分配。</li>
       <li>Embedding 与 LM Head 在配置为 untied 时分别估算为首尾阶段各一半；tied embedding 放在首阶段。Vision Tower 暂按首阶段 TP 分摊。</li>
       <li>这是静态权重的规划估算，不代表 vLLM、SGLang 或其他推理框架的实际 rank mapping；不包含 KV Cache、激活、通信 Buffer、Runtime、显存碎片和框架预留空间。</li>
