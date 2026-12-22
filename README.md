@@ -18,6 +18,12 @@
 
 在线查看：[单模型计算页面](https://feichenchina.github.io/llm-mem-calculator/)
 
+### 模型结构与权重分配
+
+展示模型架构参数、Attention / FFN / Expert / Embedding / Vision 权重构成、逐层权重结构，并支持按 TP / PP / EP 估算各 GPU 的静态权重分配。
+
+在线查看：[模型结构与权重分配页面](https://feichenchina.github.io/llm-mem-calculator/structure.html)
+
 ### 多模型对比
 
 支持多个模型并排对比，通过交互式图表查看不同模型配置下的 KV Cache 占用差异。
