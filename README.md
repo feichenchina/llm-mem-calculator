@@ -16,13 +16,13 @@
 
 输入模型结构和推理参数，估算单个模型的 KV Cache 占用。支持调整上下文长度、Batch Size、KV Cache 精度等参数。
 
-![单模型计算](./assets/calculator.png)
+在线查看：[单模型计算页面](https://feichenchina.github.io/llm-mem-calculator/)
 
 ### 多模型对比
 
 支持多个模型并排对比，通过交互式图表查看不同模型配置下的 KV Cache 占用差异。
 
-![多模型对比](./assets/compare.png)
+在线查看：[多模型对比页面](https://feichenchina.github.io/llm-mem-calculator/compare.html)
 
 ### 主要能力
 
