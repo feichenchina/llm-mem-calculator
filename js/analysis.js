@@ -75,8 +75,8 @@ function theory(x){
  const tpPayload=tp>1?4*layers*hidden*2*(tp-1)/tp:0;
  const epPayload=ep>1?2*layers*Math.max(1,x.topk||1)*hidden*2*(ep-1)/ep:0;
  const commMs=link>0?(tpPayload+epPayload)/link*1000:0;
- const computeMs=1000*perTokenFlops/Math.max(1,flops*gpus*eff);
- const memoryMs=1000*weightBytes/Math.max(1,hbm*gpus*eff);
+ const computeMs=1000*(perTokenFlops/Math.max(1,tp*Math.max(1,x.pp||1)))/Math.max(1,flops*eff);
+ const memoryMs=1000*Math.max(1,x.weightPerGPU||weightBytes)/Math.max(1,hbm*eff);
  const tpot=computeMs+memoryMs+commMs;
  const ttft=1000*(2*totalParams*n('inputTokens'))/Math.max(1,flops*gpus*eff);
  const slaOK=ttft<=n('ttftSla')&&tpot<=n('tpotSla');
