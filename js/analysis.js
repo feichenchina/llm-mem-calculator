@@ -41,15 +41,15 @@ function render(){
  const bpe=2, seqTokens=Math.max(1,n('inputTokens'));
  const tpBytesPerLayer=tp>1?2*(tp-1)/tp*hidden*bpe*2:0;
  const tpTotal=tpBytesPerLayer*L;
- const ppBytes=pp>1?hidden*bpe*seqTokens*(pp-1):0;
+ const ppBytes=pp>1?hidden*bpe*(pp-1):0;
  const topk=Math.max(1,wf.num_experts_per_tok||1);
- const epBytes=ep>1&&wf.n_routed_experts?2*seqTokens*topk*hidden*bpe*(ep-1)/ep:0;
+ const epBytes=ep>1&&wf.n_routed_experts?2*topk*hidden*bpe*(ep-1)/ep:0;
  const cpBytes=1; 
  const fmtComm=x=>fmt(x)+' / step';
  $('commRows').innerHTML=[
- ['TP','Attention / MLP All-Reduce',fmtComm(tpBytesPerLayer),fmt(tpTotal),'Ring payload 约 2(P−1)/P × hidden × dtype × 2 次 collective / layer'],
- ['PP','Pipeline activation send',fmtComm(pp>1?hidden*bpe*seqTokens:0),fmt(ppBytes),'每个 stage 边界传递 hidden states；按 Prefill 输入 token 数估算'],
- ['EP','MoE token dispatch + combine',fmtComm(wf.n_routed_experts?epBytes/Math.max(1,L):0),fmt(epBytes),'按 top-k、hidden size 和 EP 分片比例估算；仅 MoE 层产生'],
+ ['TP','Attention / MLP All-Reduce',fmtComm(tpBytesPerLayer),fmt(tpTotal),'单 Token Decode；Ring payload 约 2(P−1)/P × hidden × dtype × 2 次 collective / layer'],
+ ['PP','Pipeline activation send',fmtComm(pp>1?hidden*bpe:0),fmt(ppBytes),'每个 stage 边界传递一个 token 的 hidden states；不含流水线 bubble'],
+ ['EP','MoE token dispatch + combine',fmtComm(wf.n_routed_experts?epBytes/Math.max(1,L):0),fmt(epBytes),'按单 token、top-k、hidden size 和 EP 分片比例估算；仅 MoE 层产生'],
  ['DP','Replica 分流','0 B','0 B','纯推理 DP 通常不做逐 Token 梯度/参数同步；不含负载均衡元数据'],
  ['CP','Context parallel','需实现相关参数','需实现相关参数','Ring KV/Attention 通信取决于 CP 算法、序列分块和注意力类型，暂不伪造固定数值']
  ].map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
