@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推理容量分析 — LLM Memory Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/main.css">
+<style>
+.analysis-wrap{max-width:1440px;margin:28px auto;padding:0 24px 64px}.analysis-head{margin-bottom:24px}.analysis-head h1{font-size:28px;margin:0 0 8px}.analysis-head p,.muted{color:var(--text2);line-height:1.6}.analysis-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}.analysis-panel,.analysis-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px}.analysis-panel{position:sticky;top:18px}.analysis-panel h2,.analysis-card h2{font-size:17px;margin:0 0 16px}.a-field{margin:0 0 14px}.a-field label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px}.a-field input,.a-field select{width:100%;padding:10px 11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}.a-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.a-btn{border:0;border-radius:8px;padding:11px 16px;background:var(--accent);color:white;font-weight:700;cursor:pointer;width:100%}.a-tabs{display:flex;gap:8px;margin-bottom:14px}.a-tab{padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);cursor:pointer}.a-tab.active{background:var(--accent-light);border-color:var(--accent);color:var(--accent)}.a-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.a-kpi{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px}.a-kpi span{display:block;color:var(--text2);font-size:12px}.a-kpi strong{display:block;font:700 23px 'JetBrains Mono',monospace;margin-top:7px;overflow-wrap:anywhere}.a-kpi small{color:var(--text3)}.analysis-card{margin-bottom:16px;min-width:0}.a-table-wrap{overflow:auto}table.a-table{width:100%;border-collapse:collapse;font-size:13px} .a-table th,.a-table td{padding:10px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}.a-table th:first-child,.a-table td:first-child{text-align:left}.a-table th{color:var(--text2);font-weight:600}.a-note{font-size:12px;color:var(--text2);line-height:1.6;margin-top:12px}.a-bar{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;min-width:90px}.a-bar i{display:block;height:100%;background:var(--accent)}.a-mode{display:none}.a-mode.active{display:block}.a-status{font-size:12px;padding:4px 8px;border-radius:6px;background:var(--accent-light);color:var(--accent)}.a-warn{background:var(--orange-light);padding:12px;border-radius:8px;color:var(--text);font-size:12px;line-height:1.6}.a-good{color:var(--green)}.a-bad{color:var(--red)}@media(max-width:900px){.analysis-grid{grid-template-columns:1fr}.analysis-panel{position:static}.a-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.analysis-wrap{padding:0 12px 40px}.a-kpi strong{font-size:18px}.a-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+<span class="nav-brand"><span class="nav-brand-dot"></span> LLM Memory Calculator</span>
+<div class="nav-tabs">
+<a href="index.html" class="nav-tab">KV Cache</a><a href="weights.html" class="nav-tab">Weights</a><a href="deploy.html" class="nav-tab">Deploy</a><a href="compare.html" class="nav-tab">KV Compare</a><a href="moe.html" class="nav-tab">MoE</a><a href="analysis.html" class="nav-tab active">Capacity</a>
+</div>
+<a class="github-link" href="https://github.com/feichenchina/llm-mem-calculator" target="_blank" rel="noopener" aria-label="GitHub">GitHub</a>
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">◐</button>
+</div></nav>
+<div class="analysis-wrap">
+<header class="analysis-head"><h1>推理容量分析</h1><p>统一分析 KV Cache、并行通信开销，以及硬件与 SLA 约束下的最大并发。理论估算与实测基线双模式。</p></header>
+<div class="analysis-grid">
+<aside class="analysis-panel">
+<h2>模型与部署配置</h2>
+<div class="a-field"><label>模型</label><select id="model"></select></div>
+<div class="a-field"><label>GPU 型号</label><select id="gpu"></select></div>
+<div class="a-row"><div class="a-field"><label>GPU 数量</label><input id="gpuCount" type="number" min="1" value="8"></div><div class="a-field"><label>上下文长度 (tokens)</label><input id="ctx" type="number" min="1" value="32768"></div></div>
+<div class="a-row"><div class="a-field"><label>TP</label><input id="tp" type="number" min="1" value="8"></div><div class="a-field"><label>PP</label><input id="pp" type="number" min="1" value="1"></div></div>
+<div class="a-row"><div class="a-field"><label>DP</label><input id="dp" type="number" min="1" value="1"></div><div class="a-field"><label>EP</label><input id="ep" type="number" min="1" value="8"></div></div>
+<div class="a-row"><div class="a-field"><label>权重精度</label><select id="wt"><option value="2">BF16</option><option value="1" selected>FP8</option><option value="0.6">FP4 (est.)</option></select></div><div class="a-field"><label>KV 精度</label><select id="kv"><option value="2" selected>BF16</option><option value="1">FP8</option><option value="0.5">FP4</option></select></div></div>
+<div class="a-field"><label>输入长度 / 输出长度 (tokens)</label><div class="a-row"><input id="inputTokens" type="number" value="4096" min="1"><input id="outputTokens" type="number" value="1024" min="1"></div></div>
+<div class="a-field"><label>SLA：TTFT P95 / TPOT (ms)</label><div class="a-row"><input id="ttftSla" type="number" value="2000" min="1"><input id="tpotSla" type="number" value="50" min="1"></div></div>
+<button class="a-btn" id="run">重新计算</button>
+<p class="a-note">显存计算沿用 Deploy 页的模型权重与 KV 分层逻辑。GPU 数量应与 TP × PP × DP 对应；EP 是专家并行维度，通常受 TP/DP 拓扑约束。</p>
+</aside>
+<main>
+<div class="a-kpis">
+<div class="a-kpi"><span>单 Token KV</span><strong id="perToken">—</strong><small>全模型、单序列</small></div>
+<div class="a-kpi"><span>当前上下文 KV</span><strong id="seqKv">—</strong><small>单序列总量</small></div>
+<div class="a-kpi"><span>显存并发上限</span><strong id="memConc">—</strong><small>按最紧张 PP stage</small></div>
+<div class="a-kpi"><span>综合 SLA 并发</span><strong id="finalConc">—</strong><small id="finalSub">等待计算</small></div>
+</div>
+<section class="analysis-card"><h2>每层 KV Cache 明细 <span class="a-status">按单序列</span></h2><div class="a-table-wrap"><table class="a-table"><thead><tr><th>层</th><th>层类型</th><th>KV / 状态</th><th>Indexer</th><th>合计</th><th>占比</th></tr></thead><tbody id="layerRows"></tbody></table></div><p class="a-note" id="layerNote"></p></section>
+<section class="analysis-card"><h2>并行策略通信量估算</h2><div class="a-table-wrap"><table class="a-table"><thead><tr><th>并行维度</th><th>典型通信操作</th><th>单层 / 单步数据量</th><th>全模型 / 单步</th><th>说明</th></tr></thead><tbody id="commRows"></tbody></table></div><p class="a-note">通信数据量为算法层面的 payload 估算，不等于物理链路实际流量；未计入协议头、重传、拓扑绕行、融合算子和框架额外 buffer。TP 的 All-Reduce 以 hidden size、激活精度和 ring 算法估算；EP 以 MoE token dispatch/combine 估算。</p></section>
+<section class="analysis-card"><h2>最大并发与 SLA 分析</h2>
+<div class="a-tabs"><button class="a-tab active" data-mode="theory">理论估算</button><button class="a-tab" data-mode="measured">实测基线</button></div>
+<div class="a-mode active" id="theory">
+<div class="a-row"><div class="a-field"><label>GPU 峰值算力 (TFLOPS, 对应精度)</label><input id="flops" type="number" value="1000" min="1"></div><div class="a-field"><label>显存带宽 (TB/s)</label><input id="hbm" type="number" value="8" min="0.01" step="0.1"></div></div>
+<div class="a-row"><div class="a-field"><label>GPU 互联带宽 (GB/s, 单向)</label><input id="link" type="number" value="400" min="0.01"></div><div class="a-field"><label>有效利用率 (0-1)</label><input id="efficiency" type="number" value="0.45" min="0.01" max="1" step="0.05"></div></div>
+<p class="a-note">理论模型以 Decode 每 Token 读取权重的带宽下界、2×参数量 FLOPs 估算计算下界，并用 TP/EP 通信开销修正。峰值算力和带宽请按所选精度、单卡规格填写；默认值仅用于演示，不代表特定 GPU 实测。</p>
+<div class="a-kpis"><div class="a-kpi"><span>理论 Decode 吞吐</span><strong id="theoryTps">—</strong><small>aggregate tokens/s</small></div><div class="a-kpi"><span>单请求 TPOT 估算</span><strong id="theoryTpot">—</strong><small>ms/token</small></div><div class="a-kpi"><span>TTFT 估算</span><strong id="theoryTtft">—</strong><small>Prefill compute lower bound</small></div><div class="a-kpi"><span>理论 SLA 并发</span><strong id="theoryConc">—</strong><small>与显存上限取小</small></div></div>
+</div>
+<div class="a-mode" id="measured">
+<div class="a-row"><div class="a-field"><label>实测 Prefill 吞吐 (tokens/s, aggregate)</label><input id="preTps" type="number" value="12000" min="0"></div><div class="a-field"><label>实测 Decode 吞吐 (tokens/s, aggregate)</label><input id="decTps" type="number" value="3000" min="0"></div></div>
+<div class="a-row"><div class="a-field"><label>实测 P95 TTFT (ms)</label><input id="measTtft" type="number" value="1500" min="0"></div><div class="a-field"><label>实测 P95 TPOT (ms)</label><input id="measTpot" type="number" value="35" min="0"></div></div>
+<div class="a-kpis"><div class="a-kpi"><span>Decode SLA 并发上限</span><strong id="measDecConc">—</strong><small>Decode TPS × TPOT SLA</small></div><div class="a-kpi"><span>Prefill SLA 状态</span><strong id="measPreStatus">—</strong><small>P95 TTFT 与目标比较</small></div><div class="a-kpi"><span>实测 SLA 并发</span><strong id="measConc">—</strong><small>与显存上限取小</small></div><div class="a-kpi"><span>综合并发</span><strong id="measFinal">—</strong><small>所选模式输出</small></div></div>
+</div>
+<p class="a-warn" id="slaWarning">并发估算是容量规划参考，不构成 SLA 保证。生产结果必须通过目标模型、上下文分布、请求到达过程、调度器和真实拓扑压测校准。</p>
+</section>
+</main></div></div>
+<script src="js/data.js"></script><script src="js/calc.js"></script><script src="js/calc_weight.js"></script><script src="js/moe-engine.js"></script><script src="js/calc_deploy.js"></script><script src="js/analysis.js"></script>
+</body></html>
