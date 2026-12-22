@@ -73,7 +73,7 @@ function theory(x){
  const tps=Math.max(0,Math.min(computeTps,bandwidthTps));
  const layers=x.modelLayers||1, hidden=x.hidden||0, tp=Math.max(1,x.tp), ep=Math.max(1,x.ep);
  const tpPayload=tp>1?4*layers*hidden*2*(tp-1)/tp:0;
- const epPayload=ep>1?2*layers*Math.max(1,(x.model&&x.model.weight_fields&&x.model.weight_fields.num_experts_per_tok)||1)*hidden*2*(ep-1)/ep:0;
+ const epPayload=ep>1?2*layers*Math.max(1,x.topk||1)*hidden*2*(ep-1)/ep:0;
  const commMs=link>0?(tpPayload+epPayload)/link*1000:0;
  const computeMs=1000*perTokenFlops/Math.max(1,flops*gpus*eff);
  const memoryMs=1000*weightBytes/Math.max(1,hbm*gpus*eff);
