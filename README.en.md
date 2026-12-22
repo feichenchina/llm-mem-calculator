@@ -16,13 +16,13 @@ A web-based tool for estimating KV cache memory consumption during large languag
 
 Estimate KV cache memory for one model by configuring its architecture and inference parameters, including context length, batch size, and KV cache precision.
 
-![Calculator](./assets/calculator.png)
+Open the live [single-model calculator](https://feichenchina.github.io/llm-mem-calculator/).
 
 ### Model Comparison
 
 Compare multiple models side by side and visualize KV cache memory differences across configurations with an interactive chart.
 
-![Model comparison](./assets/compare.png)
+Open the live [model comparison page](https://feichenchina.github.io/llm-mem-calculator/compare.html).
 
 ### Key Capabilities
 
